@@ -1,0 +1,126 @@
+syntax = "proto3";
+
+package telemetry;
+
+option go_package = "network-telemetry/proto";
+
+// TelemetryService provides streaming telemetry capabilities
+service TelemetryService {
+  // StreamMetrics streams real-time network metrics from agents to collector
+  rpc StreamMetrics(stream MetricReport) returns (stream MetricAck);
+  
+  // GetAggregatedMetrics returns aggregated metrics for a time window
+  rpc GetAggregatedMetrics(AggregationRequest) returns (AggregatedMetrics);
+  
+  // GetAlerts returns current active alerts
+  rpc GetAlerts(AlertRequest) returns (AlertResponse);
+}
+
+// MetricReport contains network performance metrics from a node
+message MetricReport {
+  string node_id = 1;
+  int64 timestamp = 2;
+  NetworkMetrics metrics = 3;
+}
+
+// NetworkMetrics contains various network performance indicators
+message NetworkMetrics {
+  // Latency metrics in milliseconds
+  double latency_ms = 1;
+  double latency_p50_ms = 2;
+  double latency_p95_ms = 3;
+  double latency_p99_ms = 4;
+  
+  // Packet loss percentage
+  double packet_loss_percent = 5;
+  
+  // Traffic statistics
+  int64 bytes_sent = 6;
+  int64 bytes_received = 7;
+  int64 packets_sent = 8;
+  int64 packets_received = 9;
+  
+  // Interface name
+  string interface_name = 10;
+  
+  // Additional metadata
+  map<string, string> metadata = 11;
+}
+
+// MetricAck acknowledges receipt of metrics
+message MetricAck {
+  string node_id = 1;
+  int64 timestamp = 2;
+  bool success = 3;
+  string message = 4;
+}
+
+// AggregationRequest specifies what aggregated metrics to retrieve
+message AggregationRequest {
+  int64 start_time = 1;
+  int64 end_time = 2;
+  repeated string node_ids = 3; // Empty means all nodes
+  AggregationType aggregation_type = 4;
+}
+
+enum AggregationType {
+  AVERAGE = 0;
+  SUM = 1;
+  MAX = 2;
+  MIN = 3;
+}
+
+// AggregatedMetrics contains aggregated network metrics
+message AggregatedMetrics {
+  int64 start_time = 1;
+  int64 end_time = 2;
+  int32 node_count = 3;
+  AggregatedNetworkMetrics metrics = 4;
+  repeated NodeMetrics node_metrics = 5;
+}
+
+message AggregatedNetworkMetrics {
+  double avg_latency_ms = 1;
+  double max_latency_ms = 2;
+  double min_latency_ms = 3;
+  double avg_packet_loss_percent = 4;
+  double max_packet_loss_percent = 5;
+  int64 total_bytes_sent = 6;
+  int64 total_bytes_received = 7;
+  int64 total_packets_sent = 8;
+  int64 total_packets_received = 9;
+}
+
+message NodeMetrics {
+  string node_id = 1;
+  NetworkMetrics latest = 2;
+  AggregatedNetworkMetrics aggregated = 3;
+}
+
+// AlertRequest requests current alerts
+message AlertRequest {
+  AlertSeverity severity = 1; // Empty means all severities
+  repeated string node_ids = 2; // Empty means all nodes
+}
+
+enum AlertSeverity {
+  INFO = 0;
+  WARNING = 1;
+  CRITICAL = 2;
+}
+
+// AlertResponse contains active alerts
+message AlertResponse {
+  repeated Alert alerts = 1;
+}
+
+message Alert {
+  string id = 1;
+  string node_id = 2;
+  AlertSeverity severity = 3;
+  string message = 4;
+  int64 timestamp = 5;
+  string metric_type = 6;
+  double threshold_value = 7;
+  double actual_value = 8;
+}
